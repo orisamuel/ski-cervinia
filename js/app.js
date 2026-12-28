@@ -70,8 +70,8 @@ const App = {
     Store.on(() => this.render());
     addEventListener('popstate', e => { const s = e.state || { view: 'home' }; this.view = s.view; this.rt = s.rt || null; this.run = s.run ?? null; this.for = s.for || null; this.tab = 0; Sheet.close(); this.render(true); });
     history.replaceState({ view: 'home' }, ''); this.render(true); Store.sync(); Wx.load(); Fx.load();
-    fetch('data/after.json?v=3').then(r => r.json()).then(j => { this.after = j.items; this.no = j.no; this.render(); }).catch(() => {});
-    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.search === '?sw')) { const had = navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js'); navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !Game.on && $('#sheet').hidden) location.reload(); }); document.addEventListener('visibilitychange', () => { if (!document.hidden) { navigator.serviceWorker.getRegistration().then(r => r?.update()); Wx.load(); } }); }
+    fetch('data/after.json?v=4').then(r => r.json()).then(j => { this.after = j.items; this.no = j.no; this.render(); }).catch(() => {});
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.search === '?sw')) { const had = navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js'); navigator.serviceWorker.ready.then(r => setTimeout(() => r.active?.postMessage('tiles'), 6000)); navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !Game.on && $('#sheet').hidden) location.reload(); }); document.addEventListener('visibilitychange', () => { if (!document.hidden) { navigator.serviceWorker.getRegistration().then(r => r?.update()); Wx.load(); } }); }
   },
   gate() {
     $('#app').innerHTML = `<div class="gate"><div><h1>צ׳רביניה</h1><p>${Store.status === 'auth' ? 'הקישור הזה כבר לא פותח את האתר. הקישור החדש נמצא בקבוצה.' : 'האתר נפתח מהקישור שנשלח בקבוצה. נכנסים ממנו פעם אחת, והטלפון זוכר.'}</p></div><form data-gate><label for="gk" style="display:block;margin-bottom:8px;font-weight:500">אפשר גם להדביק אותו כאן</label><div style="display:flex;gap:8px"><input id="gk" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn go" style="flex:none">להיכנס</button></div></form></div>`; $('#nav').hidden = true;
@@ -148,7 +148,7 @@ const App = {
   mount() {
     const s = this.seg.mount, head = `<div class="wrap" style="padding-top:calc(12px + env(safe-area-inset-top,0px))">${this.segs('mount', [['map', 'מפה'], ['wx', 'תחזית'], ['pass', 'סקיפס']])}</div>`;
     if (s === 'wx') return head + this.forecast(); if (s === 'pass') return head + this.pass();
-    return head + `<div class="map"></div><div class="wrap" id="hb"></div><div class="wrap" id="mb" style="padding-top:12px"></div><p class="credit" style="padding-top:20px">מסלולים, רכבלים ובקתות: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. גובה: Mapzen Terrain Tiles.</p>`;
+    return head + `<div class="map"></div><div class="wrap" id="hb"></div><div class="wrap" id="mb" style="padding-top:12px"></div><p class="credit" style="padding-top:20px">מסלולים, רכבלים ובקתות: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. ההר: <a href="https://tinitaly.pi.ingv.it/" target="_blank" rel="noopener">TINITALY</a> של INGV (CC BY 4.0) ו-Mapzen Terrain Tiles.</p>`;
   },
   async mapInit() {
     await Mountain.load(); const el = $('.map'); if (!el || el.firstChild) return;
