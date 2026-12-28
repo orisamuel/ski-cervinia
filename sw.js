@@ -1,0 +1,12 @@
+// האתר נפתח גם בלי קליטה: מעטפת שמורה, ונתונים חיים מהרשת כשיש.
+const V = 'ski-v1';
+const SHELL = ['./', 'css/app.css?v=1', 'js/config.js?v=1', 'js/content.js?v=1', 'js/store.js?v=1', 'js/mountain.js?v=1', 'js/games.js?v=1', 'js/app.js?v=1', 'data/mountain.json', 'data/after.json', 'assets/hero.webp', 'assets/hero-wide.webp', 'assets/map.webp', 'assets/icon.svg', ...['karantina-700', 'karantina-400', 'plex-400', 'plex-500', 'plex-700'].flatMap(f => [`assets/fonts/${f}-he.woff2`, `assets/fonts/${f}-la.woff2`])];
+self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  const page = e.request.mode === 'navigate';
+  e.respondWith((page ? fetch(e.request).then(r => { const c = r.clone(); caches.open(V).then(x => x.put('./', c)); return r; }).catch(() => caches.match('./'))
+    : caches.match(e.request).then(h => h || fetch(e.request).then(r => { if (r.ok) { const c = r.clone(); caches.open(V).then(x => x.put(e.request, c)); } return r; }))));
+});
