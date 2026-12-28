@@ -144,3 +144,18 @@ table.p{width:100%;border-collapse:collapse}table.p td,table.p th{padding:11px 0
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 .far .minor{display:none}
+.eats{display:none}.near .eats{display:block}
+.map .ctl [aria-pressed=true]{color:#1767d8}.map .ctl .fol{background:#1767d8;color:#fff}
+.hc{width:100%;margin-top:10px;background:#fff;border-radius:14px;padding:8px 12px;display:flex;gap:10px;align-items:center;font-size:14px;line-height:1.4;min-height:52px;text-align:start}.hc>span:last-child{flex:1;min-width:0}.hc b{display:block;font-size:15px;text-align:right}.hc i{display:block;font-style:normal;font-weight:700}
+.disc.s.m{width:44px;height:44px;font-size:16px}.disc.s.m.long{font-size:13px}
+.eat{display:inline-flex;align-items:center;gap:4px;background:var(--ice);border-radius:7px;padding:3px 8px;margin:4px 0 0 6px;direction:ltr;font-size:13px;max-width:100%}.eat svg{flex:none}
+.pulse{animation:pulse 2s ease-out infinite;transform-origin:0 0}@keyframes pulse{from{transform:scale(.8);opacity:.45}to{transform:scale(2);opacity:0}}
+.steps{list-style:none;margin:0;padding:0}.step{display:flex;gap:12px;align-items:flex-start;padding:10px 0;position:relative;min-height:52px}.step>div{flex:1;min-width:0}.step b{display:block;text-align:right;font-weight:700}.step .sm{display:block}
+.steps .step:not(:last-child):after{content:"";position:absolute;right:15px;top:46px;bottom:-6px;width:2px;background:var(--line)}
+.step .x{width:44px;height:44px;display:grid;place-items:center;color:var(--mute);flex:none;margin-inline-start:auto}
+.step.now{background:#fff;border-radius:14px;box-shadow:0 0 0 3px var(--go);padding-inline:10px;margin-inline:-10px}.step.now:after{display:none}
+.walk{padding:0 44px 4px 0}
+.flag.me{background:#fff;color:var(--ink);align-items:center;box-shadow:inset 0 0 0 2px var(--c);font-weight:500}
+.sunbar{position:relative;height:16px;border-radius:9px;background:#b9c5e0;overflow:hidden}.sunbar i{position:absolute;top:0;bottom:0;background:#ffb300;border-radius:9px}.sunh{display:flex;justify-content:space-between;margin:4px 0 6px}
+.osm{position:absolute;bottom:4px;right:8px;font-size:11px;color:var(--ink);background:#ffffffb3;border-radius:5px;padding:0 5px;text-decoration:none}
+.mee.old{filter:grayscale(1);opacity:.65}.mee.old .pulse{display:none}

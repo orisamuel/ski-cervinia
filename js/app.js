@@ -2,7 +2,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const PATHS = {
   home: 'M3 11.5 12 4l9 7.5M5.5 10v10h13V10M10 20v-6h4v6', mount: 'M2 20 9 6l4 7 2-3 7 10zM7 10l2 2 1.800-2', bag: 'M6 8h12l1 12H5zM9 8V6a3 3 0 0 1 6 0v2', coin: 'M4 7h16v11H4zM4 11h16M8 15h3', game: 'M4 20 20 9M6 20h14M13 6.500a2 2 0 1 0 .1 0M9 11l4-1 3 3-2 4',
-  arrow: 'M20 12H4M10.500 5.500 4 12l6.500 6.500', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', x: 'M6 6l12 12M18 6 6 18', check: 'M5 12.500 10 17.500 19.500 7', left: 'M14.500 5 8 12l6.500 7', right: 'M9.500 5 16 12l-6.500 7', trash: 'M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13',
+  fork: 'M7 3v5a2.500 2.500 0 0 0 5 0V3M9.500 3v18M17 21V3c-3 1-3.500 5-3.500 9H17', here: 'M12 8.500a3.500 3.500 0 1 0 .01 0M12 2v4M12 18v4M2 12h4M18 12h4', arrow: 'M20 12H4M10.500 5.500 4 12l6.500 6.500', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', x: 'M6 6l12 12M18 6 6 18', check: 'M5 12.500 10 17.500 19.500 7', left: 'M14.500 5 8 12l6.500 7', right: 'M9.500 5 16 12l-6.500 7', trash: 'M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13',
   sun: 'M12 8a4 4 0 1 0 .01 0M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M5 5l1.700 1.700M17.300 17.300 19 19M19 5l-1.700 1.700M6.700 17.300 5 19', cloud: 'M7 18h10a4 4 0 0 0 .6-7.950A6 6 0 0 0 6.200 10.500 3.800 3.800 0 0 0 7 18z', snow: 'M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.500 4.500 12 7l2.500-2.500M9.500 19.500 12 17l2.500 2.500', fog: 'M4 8h16M4 12h12M8 16h12', wind: 'M3 9h11a2.500 2.500 0 1 0-2.500-2.500M3 14h15a2.500 2.500 0 1 1-2.500 2.500M3 18.500h7',
   phone: 'M6 3h4l1.500 5-2.500 1.500a11 11 0 0 0 5 5L15.500 12l5 1.500v4c0 1.500-1.200 2.500-2.700 2.500C10 20 4 14 3.500 5.700 3.500 4.200 4.500 3 6 3z', plane: 'M3 14.500 21 6l-6 14-3.500-6z', play: 'M8 5v14l11-7z', edit: 'M4 20h4L19 9l-4-4L4 16z',
 };
@@ -45,7 +45,7 @@ const Wx = {
       const u = `https://api.open-meteo.com/v1/forecast?latitude=${ALT.map(a => a[2])}&longitude=${ALT.map(a => a[3])}&elevation=${ALT.map(a => a[1])}&daily=temperature_2m_max,temperature_2m_min,snowfall_sum,wind_gusts_10m_max,weather_code,sunset&timezone=Europe%2FRome&forecast_days=16`;
       const j = await (await fetch(u)).json(); if (!Array.isArray(j)) throw 0;
       this.d = { ts: Date.now(), a: j.map(x => x.daily) }; this.err = 0; Store.put('wx', this.d);
-    } catch { this.err = 1; }
+    } catch { this.err = 1; clearTimeout(this.again); this.again = setTimeout(() => this.load(), 60000); }
     App.render();
   },
   at(day, i) { const a = this.d?.a[i], k = a?.time.indexOf(day); return a && k >= 0 && a.temperature_2m_max[k] != null ? { hi: Math.round(a.temperature_2m_max[k]), lo: Math.round(a.temperature_2m_min[k]), snow: Math.round(a.snowfall_sum[k]), gust: Math.round(a.wind_gusts_10m_max[k]), code: a.weather_code[k] > 48 && a.snowfall_sum[k] < .5 ? 3 : a.weather_code[k], set: a.sunset[k].slice(11) } : null; },
@@ -64,13 +64,13 @@ document.addEventListener('click', () => { Touch.down = 0; }, true);
 ['pointerup', 'pointercancel'].forEach(e => document.addEventListener(e, () => setTimeout(() => Touch.free(), 80), true));
 
 const App = {
-  view: 'home', day: null, seg: { mount: 'map', gear: 'us' }, rt: null, tab: 0, lv: null, all: 0, for: null, after: [],
+  view: 'home', day: null, seg: { mount: 'map', gear: 'us' }, rt: null, run: null, tab: 0, lv: null, all: 0, for: null, after: [],
   async start() {
     if (!Store.hasKey()) return this.gate();
     Store.on(() => this.render());
-    addEventListener('popstate', e => { const s = e.state || { view: 'home' }; this.view = s.view; this.rt = s.rt || null; this.for = s.for || null; this.tab = 0; Sheet.close(); this.render(true); });
+    addEventListener('popstate', e => { const s = e.state || { view: 'home' }; this.view = s.view; this.rt = s.rt || null; this.run = s.run ?? null; this.for = s.for || null; this.tab = 0; Sheet.close(); this.render(true); });
     history.replaceState({ view: 'home' }, ''); this.render(true); Store.sync(); Wx.load(); Fx.load();
-    fetch('data/after.json').then(r => r.json()).then(j => { this.after = j.items; this.no = j.no; this.render(); }).catch(() => {});
+    fetch('data/after.json?v=3').then(r => r.json()).then(j => { this.after = j.items; this.no = j.no; this.render(); }).catch(() => {});
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.search === '?sw')) { const had = navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js'); navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !Game.on && $('#sheet').hidden) location.reload(); }); document.addEventListener('visibilitychange', () => { if (!document.hidden) { navigator.serviceWorker.getRegistration().then(r => r?.update()); Wx.load(); } }); }
   },
   gate() {
@@ -81,7 +81,7 @@ const App = {
     $('#nav').hidden = true;
     $('#app').innerHTML = `<div class="gate"><div><h1>צ׳רביניה</h1><p>של מי הטלפון הזה?</p></div><div class="who">${people().map(p => `<button data-act="iam" data-id="${p.id}">${av(p.id, 'lg')}${esc(p.n)}</button>`).join('') || `<p>${Store.status === 'offline' ? 'אין כרגע חיבור. ברגע שיהיה, השמות יופיעו כאן.' : 'טוען. בפעם הראשונה זה יכול לקחת חצי דקה.'}</p>`}</div></div>`;
   },
-  go(view, o = {}) { this.view = view; this.rt = o.rt || null; this.for = o.for || null; this.tab = 0; if (o.seg) this.seg[view] = o.seg; history.pushState({ view, rt: this.rt, for: this.for }, ''); this.render(true); },
+  go(view, o = {}) { this.view = view; this.rt = o.rt || null; this.run = null; this.for = o.for || null; this.tab = 0; if (o.seg) this.seg[view] = o.seg; history.pushState({ view, rt: this.rt, for: this.for }, ''); this.render(true); },
   render(top) {
     if (!Store.hasKey() || Store.status === 'auth') return this.gate();
     if (!Store.me) return this.who();
@@ -91,7 +91,7 @@ const App = {
     if (!top && Touch.down) { Touch.late = 1; return; }   // never swap the screen under a finger
     const y = scrollY, sx = [...document.querySelectorAll('.scroll')].map(e => e.scrollLeft);
     $('#app').innerHTML = this[this.view](); $('#nav').hidden = false; this.nav();
-    if (this.view === 'mount' && this.seg.mount === 'map') this.mapInit();
+    if (this.view === 'mount' && this.seg.mount === 'map') this.mapInit(); else Here.stop();
     if (top) scrollTo(0, 0); else { scrollTo(0, y); document.querySelectorAll('.scroll').forEach((e, i) => { e.scrollLeft = sx[i] || 0; }); }
   },
   nav() {
@@ -148,19 +148,20 @@ const App = {
   mount() {
     const s = this.seg.mount, head = `<div class="wrap" style="padding-top:calc(12px + env(safe-area-inset-top,0px))">${this.segs('mount', [['map', 'מפה'], ['wx', 'תחזית'], ['pass', 'סקיפס']])}</div>`;
     if (s === 'wx') return head + this.forecast(); if (s === 'pass') return head + this.pass();
-    return head + `<div class="map"></div><p class="credit">מסלולים ורכבלים: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. גובה: Mapzen Terrain Tiles.</p><div class="wrap" id="mb" style="padding-top:14px"></div>`;
+    return head + `<div class="map"></div><div class="wrap" id="hb"></div><div class="wrap" id="mb" style="padding-top:12px"></div><p class="credit" style="padding-top:20px">מסלולים, רכבלים ובקתות: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. גובה: Mapzen Terrain Tiles.</p>`;
   },
   async mapInit() {
     await Mountain.load(); const el = $('.map'); if (!el || el.firstChild) return;
-    Mountain.mount(el, p => this.tip(p), Store.one('info', 'apt')?.p); this.mountBody(); if (this.rt) Mountain.show(this.legId());
+    Mountain.mount(el, p => this.tip(p), Store.one('info', 'apt')?.p); this.mountBody(); if (this.rt) Mountain.show(this.legId()); else if (this.run != null) Mountain.mark(Mountain.data.runs[this.run].i); if (Here.live) this.here(); else if (Here.wanted) Here.start(); $('[data-here]').onclick = () => { if (!Here.live) Here.start(); else if (!Here.follow && Here.fix?.p) { Here.follow = true; this.here(); } else { Here.stop(); Store.put('here', 0); this.here(); } };
   },
   legId() { return route(this.rt).legs[this.tab]; },
   tip(p) {
     $('.map .tip')?.remove(); if (!p) return Mountain.draw(); const el = document.createElement('div'); el.className = 'tip';
-    el.innerHTML = `${disc(p.r || '·', p.d, 's')}<div style="min-width:0"><b dir="ltr">${esc(p.n || 'קטע קישור')}</b><div class="sm mute">${LV[p.d]}, ${p.m >= 1000 ? (p.m / 1000).toFixed(1) + ' ק״מ' : p.m + ' מ׳'}${p.x ? '. לא ברשימה הרשמית לעונה' : ''}</div></div>`; $('.map').append(el); Mountain.draw();
+    el.innerHTML = `${disc(p.r || '·', p.d, 's')}<div style="min-width:0"><b dir="ltr">${esc(p.n || 'קטע קישור')}</b><div class="sm mute">${LV[p.d]}, ${p.m >= 1000 ? (p.m / 1000).toFixed(1) + ' ק״מ' : p.m + ' מ׳'}${p.x ? '. לא ברשימה הרשמית לעונה' : ''}</div></div>`; const k = p.e ? -1 : Mountain.data.runs.findIndex(q => q.i.includes(p.id)); if (k >= 0) { el.dataset.act = 'run'; el.dataset.k = k; el.setAttribute('role', 'button'); el.tabIndex = 0; el.insertAdjacentHTML('beforeend', `<span class="link" style="margin-inline-start:auto">פרטים</span>`); } $('.map').append(el); Mountain.draw();
   },
   mountBody() {
     const el = $('#mb'); if (!el || !Mountain.data) return; if (Mountain.riding && el.dataset.r === this.rt) return; el.dataset.r = this.rt || '';
+    if (this.run != null) { el.innerHTML = this.runPage(this.run); return this.here(); }
     if (!this.rt) {
       const rs = ROUTES.filter(r => this.lv == null || r.lv === this.lv || (r.id === 'split' && this.lv === 1));
       el.innerHTML = `${this.for ? `<p style="margin-bottom:10px"><b>בוחרים סיבוב ליום ${DAY[parse(this.for).getDay()]}.</b></p>` : ''}${this.for ? '' : `<div class="seg" role="group"><button data-act="all" data-v="0" aria-pressed="${!this.all}">סיבובים מומלצים</button><button data-act="all" data-v="1" aria-pressed="${!!this.all}">כל המסלולים</button></div>`}<p class="mute" style="margin-bottom:12px">${this.all && !this.for ? `${Mountain.data.runs.length} מסלולים בשני צידי הגבול. לוחצים על אחד ורואים איפה הוא.` : `${ROUTES.length} סיבובים מוכנים, כל אחד מחבר כמה רכבלים ומסלולים ליציאה אחת.`}</p><div class="chips" style="margin-bottom:14px">${LV.map((l, i) => `<button class="chip" data-act="lv" data-l="${i}" aria-pressed="${this.lv === i}"><span class="disc s l${i}" style="width:16px;height:16px"></span>${l}</button>`).join('')}</div>
@@ -172,14 +173,59 @@ const App = {
       ${r.tabs ? `<div class="seg">${r.tabs.map((t, i) => `<button data-act="tab" data-i="${i}" aria-pressed="${this.tab === i}">${t}</button>`).join('')}</div>` : ''}
       <div class="big3 num"><div><b>${R.km}</b><span class="sm mute">ק״מ גלישה</span></div><div><b>${R.drop.toLocaleString()}</b><span class="sm mute">מ׳ ירידה</span></div><div><b>${R.lifts}</b><span class="sm mute">${R.lifts === 1 ? 'רכבל' : 'רכבלים'}</span></div></div>
       ${(r.warn || []).map(w => `<div class="flag"><span>${w}</span></div>`).join('')}
-      <div style="margin:18px 0 6px">${this.legs(R).map(l => `<div class="leg">${disc(l.l ? '↑' : l.r || '·', l.l ? null : l.d, 's ' + (l.l ? 'lift' : ''))}<span class="g">${esc(l.n || 'connection')}</span><span class="m num">${l.l ? `עד ${l.z[1].toLocaleString()} מ׳` : l.m >= 1000 ? (l.m / 1000).toFixed(1) + ' ק״מ' : l.m + ' מ׳'}</span></div>`).join('')}</div>
+      <h3 style="margin:22px 0 10px">צעד אחר צעד</h3><ol class="steps">${this.legs(R).map(l => this.step(l)).join('')}</ol>
       <h3 style="margin:20px 0 10px">לאיזה יום?</h3><div class="chips">${days.map(d => `<button class="chip" data-act="setroute" data-d="${d}" aria-pressed="${Store.one('days', d)?.r === r.id}">${DAY[parse(d).getDay()]}, ${+d.slice(8)}.1</button>`).join('')}</div>`;
   },
   runList() {
     const L = Mountain.data.runs.map((q, i) => ({ ...q, k: i })).filter(q => this.lv == null || q.d === this.lv);
     return [['IT', 'צ׳רביניה'], ['VT', 'ולטורננש'], ['CH', 'הצד השווייצרי']].map(([a, t]) => { const g = L.filter(q => q.a === a); return g.length ? `<section style="margin-bottom:22px"><h3 style="margin-bottom:10px">${t} <span class="mute num" style="font:500 16px Plex">${g.length}</span></h3>${a === 'CH' ? '<p class="sm mute" style="margin:-4px 0 10px">רק החלק שקרוב לגבול. צריך סקיפס בינלאומי.</p>' : ''}<div class="list">${g.map(q => `<button class="row" data-act="run" data-k="${q.k}">${disc(q.r, q.d, 's')}<span class="g"><b dir="ltr" style="font-weight:500">${esc(q.n)}</b><span class="sm mute num" style="display:block">${q.m >= 1000 ? (q.m / 1000).toFixed(1) + ' ק״מ' : q.m + ' מ׳'}, מ-${q.z[0].toLocaleString()} ל-${q.z[1].toLocaleString()} מ׳${q.x ? '. לא ברשימה הרשמית לעונה' : ''}</span></span><span class="chev mute">${icon('left', 18)}</span></button>`).join('')}</div></section>` : ''; }).join('');
   },
-  legs(R) { const o = []; R.legs.forEach(l => { const p = o.at(-1); if (p && !p.l && !l.l && (p.r === l.r && p.n === l.n || !l.n)) { p.m += l.m; p.z = [p.z[0], l.z[1]]; } else o.push({ ...l, r: l.r.replace(/[()]/g, '').replace(/ .*/, '').replace(/\/.*/, '') }); }); return o.filter(l => l.l || l.n || l.m > 200); },
+  legs(R) {   // OSM pieces of the same run become one step
+    const o = [], base = l => l.r.replace(/[()]/g, '').replace(/ .*/, '').replace(/\/.*/, ''), nm = n => n.replace(/ [123]$/, '').replace(/ \/.*/, '').replace('Pirovano - ', 'Pirovano-').replace('Plan Maison - ', 'Plan Maison-').replace(' (currently both ways)', '');
+    R.legs.forEach((l, i) => { const p = o.at(-1), q = { ...l, r: base(l), n: nm(l.n), k: [i], eat: [...(l.eat || [])] };
+      if (p && !p.l && !l.l && (p.r === q.r || !l.n || l.m < 130)) { if ((l.sm || 0) > (p.sm || 0)) { p.sm = l.sm; p.st = l.st; } p.m += l.m; p.z = [p.z[0], l.z[1]]; p.k.push(i); p.eat.push(...q.eat); }
+      else if (p && !p.l && !l.l && !p.n && p.m < 200) { o[o.length - 1] = { ...q, m: q.m + p.m, z: [p.z[0], q.z[1]], k: [...p.k, i], walk: p.walk, eat: [...p.eat, ...q.eat] }; }
+      else o.push(q); });
+    return o.map(l => ({ ...l, eat: [...new Set(l.eat)] }));
+  },
+  eatTags: a => a.map(n => `<span class="eat">${icon('fork', 13)}${esc(n)}</span>`).join(''),
+  runOf(l) { return Mountain.data.runs.findIndex(q => q.r === l.r && q.pc.some(([p]) => p.some(a => l.p.some(b => Math.hypot(a[0] - b[0], a[1] - b[1]) < 3)))); },
+  km: m => m >= 1000 ? (m / 1000).toFixed(1) + ' ק״מ' : Math.round(m / 10) * 10 + ' מ׳',
+  step(l) {
+    const w = l.walk ? `<li class="walk sm mute">מעבר קצר בתחנה, בערך ${l.walk} מ׳</li>` : '', id = `data-legs="${l.k.join(',')}"`;
+    if (l.l) return w + `<li class="step" ${id}>${disc('↑', null, 's lift')}<div><b dir="ltr">${esc(l.n)}</b><span class="sm mute num">${({ chair_lift: 'רכבל כיסא', gondola: 'גונדולה', cable_car: 'רכבל' })[l.k0] || 'רכבל'}, עולה ${(l.z[1] - l.z[0]).toLocaleString()} מ׳${l.h ? `. פועל ${l.h[0]} עד ${l.h[1]}` : ''}</span></div></li>`;
+    const k = this.runOf(l); return w + `<li class="step" ${id}>${disc(l.r || '·', l.d, 's')}<div><b dir="ltr">${esc(l.n || 'קטע קישור')}</b><span class="sm mute num">${this.km(l.m)}${l.z[0] - l.z[1] > 5 ? `, יורד ${(l.z[0] - l.z[1]).toLocaleString()} מ׳` : ', כמעט ישר'}${l.sm >= 20 ? `. בתלול ${l.sm}%, סביב ${l.st.toLocaleString()} מ׳` : ''}</span>${l.eat?.length ? `<span class="sm">${this.eatTags(l.eat.slice(0, 3))}</span>` : ''}</div>${k >= 0 ? `<button class="x" data-act="run" data-k="${k}" aria-label="פרטים על ${esc(l.n)}">${icon('left', 18)}</button>` : ''}</li>`;
+  },
+  runPage(i) {
+    const q = Mountain.data.runs[i], R = Mountain.data.runs, t = m => Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'), lifts = a => a.map(l => `<div class="step">${disc('↑', null, 's lift')}<div><b dir="ltr">${esc(l.n)}</b><span class="sm mute num">${l.h ? `פועל ${l.h[0]} עד ${l.h[1]}` : 'שעות: באתר של צרמט'}</span></div></div>`).join(''), link = a => a.length ? `<div class="chips" style="margin:8px 0">${a.map(k => `<button class="chip" data-act="run" data-k="${k}">${disc(R[k].r, R[k].d, 's')}<bdi>${esc(R[k].n)}</bdi></button>`).join('')}</div>` : '';
+    const loops = ROUTES.filter(r => r.legs.some(id => Mountain.data.routes[id].legs.some(l => !l.l && this.runOf({ ...l, r: l.r.replace(/[()]/g, '').replace(/ .*/, '').replace(/\/.*/, '') }) === i)));
+    const box = (h, b) => b ? `<section style="margin-top:22px"><h3 style="margin-bottom:8px">${h}</h3>${b}</section>` : '';
+    return `${Mountain.runProfile(q)}<p class="sm mute" style="text-align:center;margin-top:-2px">כהה יותר, תלול יותר</p><button class="link" data-act="runs">${icon('right', 18)} כל המסלולים</button><div style="display:flex;gap:12px;align-items:center">${disc(q.r, q.d, 's m')}<h2 dir="ltr" style="font:700 25px/1.15 Plex">${esc(q.n)}</h2></div>
+      ${q.x ? '<div class="flag"><span>לא מופיע ברשימה הרשמית לעונה. לבדוק בבוקר אם הוא פתוח.</span></div>' : ''}
+      <div class="big3 num"><div><b>${q.m >= 1000 ? (q.m / 1000).toFixed(1) : q.m}</b><span class="sm mute">${q.m >= 1000 ? 'ק״מ' : 'מ׳'} אורך</span></div><div><b>${(q.z[0] - q.z[1]).toLocaleString()}</b><span class="sm mute">מ׳ ירידה</span></div><div><b>${q.avg}%</b><span class="sm mute">שיפוע ממוצע</span></div></div>
+      <p>${LV[q.d]}, פונה ל${q.face}.${q.max ? ` הקטע הכי תלול הוא ${q.max}%${q.max >= 40 ? ', וזה תלול באמת' : ''}, סביב ${q.at.toLocaleString()} מ׳.` : ''}</p>
+      ${box('שמש', q.sun ? `<div class="sunbar"><i style="right:${(q.sun[0] - 480) / 5.4}%;width:${(q.sun[1] - q.sun[0]) / 5.4}%"></i></div><div class="sunh sm mute num"><span>8:00</span><span>12:30</span><span>17:00</span></div><p class="sm">ביום בהיר בתחילת ינואר, בערך מ-${t(q.sun[0])} עד ${t(q.sun[1])}.</p>` : '<p class="sm">רוב היום בצל.</p>')}
+      ${box('איך מגיעים', lifts(q.up) + link(q.fr))}${box('לאן ממשיכים', link(q.to) + lifts(q.down))}${box('יציאות באמצע', link(q.mid))}${box('לעצור בדרך', q.eat.length ? this.eatTags(q.eat) : '')}${box('בסיבובים', loops.map(r => `<button class="chip" data-act="route" data-r="${r.id}" style="margin:0 0 8px 8px">${r.name}</button>`).join(''))}
+      <p class="credit" style="padding-top:18px">שיפוע ושמש מחושבים ממפת גבהים, אז הם בערך.</p>`;
+  },
+  // my place: the map, the card on it, the profile and the current step. Only these change, not the whole screen
+  here() {
+    if (this.view !== 'mount' || !$('.map')) return; const f = Here.fix, me = P(Store.me), n = me.n[0]; const b = $('[data-here]'); if (b) { b.setAttribute('aria-pressed', Here.live); b.classList.toggle('fol', Here.follow); }
+    Mountain.me(Here.live ? f : null, n, me.c); $('#hb').innerHTML = ''; document.querySelectorAll('.step.now').forEach(e => e.classList.remove('now')); 
+    const card = (t, d, act) => { const e = document.createElement(act ? 'button' : 'div'); e.className = 'hc'; e.innerHTML = (d || '') + `<span>${t}</span>`; if (act) { e.dataset.act = 'run'; e.dataset.k = act - 1; } $('#hb').append(e); };
+    if (!Here.live) { Mountain.meOn(null); if (Here.err) card(Here.err); return; }
+    if (!f) return card(Here.err || 'מחפש אותך');
+    const apt = Store.one('info', 'apt');
+    if (!f.p) { Mountain.meOn(null); const d = Here.metres(f.ll, apt ? [apt.lat, apt.lon] : [45.9345, 7.6315]); return card(`אתם במרחק ${Math.round(d / 1000).toLocaleString()} ק״מ מצ׳רביניה. כשתגיעו להר, תופיע כאן נקודה.`); }
+    if (f.old) { Mountain.meOn(null); return card(`<b>המיקום מלפני ${f.old < 100 ? f.old + ' שניות' : Math.round(f.old / 60) + ' דקות'}</b>מחכה לקליטת GPS חדשה`); }
+    if (f.acc > 80) { Mountain.meOn(null); return card(`<b>המיקום לא מדויק כרגע</b>בטווח של ${this.km(f.acc)}. בחוץ, עם שמיים פתוחים, זה משתפר.`); }
+    const r = Here.run(), l = Here.lift(), v = f.v > 1 ? `, ${Math.round(f.v * 3.6)} קמ״ש` : '', z = Math.round(f.z).toLocaleString() + ' מ׳', q = r && Mountain.data.runs[r.i];
+    if (l && (!r || l.d < r.d)) card(`<b dir="ltr">${esc(l.l.n)}</b>ברכבל, גובה ${z}${v}`, disc('↑', null, 's lift')); else if (q) card(`<b dir="ltr">${esc(q.n)}</b>גובה ${z}${v}`, disc(q.r, q.d, 's'), r.i + 1); else card(`<b>לא על מסלול</b>גובה ${z}${v}${apt ? `. ${this.km(Here.metres(f.ll, [apt.lat, apt.lon]))} מהדירה בקו ישר` : ''}`);
+    let left = null;
+    if (this.rt) { const L = Mountain.data.routes[this.legId()].legs, a = Here.along(this.legId(), L); if (a) { const run = L.slice(a.i).filter(x => !x.l), cur = L[a.i], rest = (cur.l ? 0 : cur.m - a.m) + run.reduce((s, x) => s + (x === cur ? 0 : x.m), 0); Mountain.meOn(a.at, n, me.c); const s = [...document.querySelectorAll('.step')].find(e => (e.dataset.legs || '').split(',').includes(String(a.i))); s?.classList.add('now'); const nx = s?.nextElementSibling?.classList.contains('walk') ? s.nextElementSibling.nextElementSibling : s?.nextElementSibling; left = `נשארו ${this.km(rest)} גלישה עד הסוף.${nx ? ` אחרי הקטע הזה: <bdi>${nx.querySelector('b').textContent}</bdi>.` : ' זה הקטע האחרון.'}`; } else Mountain.meOn(null); }
+    else if (this.run != null) { const Q = Mountain.data.runs[this.run]; let a = null, off = 0; Q.pc.forEach(([p, c], i) => { const x = Here.along('run' + this.run + '_' + i, [{ p, c, e: [[Q.e[i][0][0], 0]] }]); if (x && (!a || x.s < a.s)) a = x; }); if (a) { Mountain.meOn(a.at, n, me.c); left = `עברת ${this.km(a.at)}, נשארו ${this.km(Math.max(0, Q.m - a.at))}.`; } else Mountain.meOn(null); }
+    if (left) $('#hb .hc span:last-child')?.insertAdjacentHTML('beforeend', `<i>${left}</i>`);
+  },
   forecast() {
     const days = tripDays(); if (!Wx.d) return `<div class="wrap"><p>${Wx.err ? 'אין קליטה, והתחזית עוד לא נשמרה בטלפון הזה.' : 'טוען תחזית'}</p></div>`;
     const ski = days.filter(isSki), sc = d => { const t = Wx.at(d, 0), m = Wx.at(d, 1); return t ? t.gust + (t.code > 48 ? 30 : t.code > 2 ? 12 : 0) + Math.max(0, -m.hi) : 999; }, best = ski.filter(d => Wx.at(d, 0)).sort((a, b) => sc(a) - sc(b))[0];
@@ -246,7 +292,7 @@ const App = {
   games() { return Games.view(); },
 
   act: {
-    nav(b) { const v = b.dataset.v; if (b.dataset.seg) App.seg[v] = b.dataset.seg; if (App.view === v && v === 'mount' && App.rt) return App.act.routes(); App.go(v); },
+    nav(b) { const v = b.dataset.v; if (b.dataset.seg) App.seg[v] = b.dataset.seg; if (App.view === v && v === 'mount' && App.run != null) return App.act.runs(); if (App.view === v && v === 'mount' && App.rt) return App.act.routes(); App.go(v); },
     back() { history.back(); }, iam(b) { Store.me = b.dataset.id; App.render(true); },
     whoami() { Sheet.open('של מי הטלפון?', `<div class="chips">${people().map(p => `<button class="chip" data-id="${p.id}" aria-pressed="${p.id === Store.me}">${av(p.id, 'sm')}${esc(p.n)}</button>`).join('')}</div>`, e => { const b = e.target.closest('[data-id]'); if (b) { Store.me = b.dataset.id; Sheet.close(); } }); },
     day(b) { App.day = b.dataset.d; App.render(); }, seg(b) { App.seg[b.dataset.k] = b.dataset.s; Mountain.stop(); App.render(true); },
@@ -264,10 +310,11 @@ const App = {
     flight(b) { const k = b.dataset.e, f = Store.one('info', k) || {}; Sheet.open(k === 'in' ? 'הטיסה הלוך' : 'הטיסה חזור', `<form><label for="f1">מספר טיסה</label><input id="f1" name="no" dir="ltr" maxlength="12" value="${esc(f.no)}" autocomplete="off"><label for="f2">שדות תעופה</label><input id="f2" name="from" maxlength="50" value="${esc(f.from)}" autocomplete="off"><label for="f3">המראה ונחיתה</label><input id="f3" name="time" dir="ltr" maxlength="30" value="${esc(f.time)}" autocomplete="off"><label for="f4">הערה</label><input id="f4" name="note" maxlength="90" value="${esc(f.note)}" autocomplete="off"><button class="btn go w" style="margin-top:18px">לשמור</button></form>`); $('#sheet form').onsubmit = e => { e.preventDefault(); const v = {}; ['no', 'from', 'time', 'note'].forEach(n => { v[n] = e.target[n].value.trim() || null; }); Store.set('info', k, v); Sheet.close(); }; },
     pickroute(b) { App.seg.mount = 'map'; App.go('mount', { for: b.dataset.d }); }, openroute(b) { App.seg.mount = 'map'; App.go('mount', { rt: b.dataset.r }); },
     all(b) { App.all = +b.dataset.v; Mountain.show(null); App.tip(null); App.mountBody(); },
-    run(b) { const q = Mountain.data.runs[+b.dataset.k]; Mountain.mark(q.i); App.tip(q); scrollTo(0, 0); },
+    run(b) { App.run = +b.dataset.k; App.rt = null; Mountain.stop(); Here.follow = false; history.pushState({ view: 'mount', run: App.run }, ''); App.tip(null); App.mountBody(); Mountain.mark(Mountain.data.runs[App.run].i); scrollTo(0, 0); },
+    runs() { App.run = null; App.all = 1; App.mountBody(); Mountain.show(null); App.here(); },
     lv(b) { const l = +b.dataset.l; App.lv = App.lv === l ? null : l; App.mountBody(); },
-    route(b) { App.rt = b.dataset.r; App.tab = 0; history.pushState({ view: 'mount', rt: App.rt, for: App.for }, ''); App.tip(null); App.mountBody(); Mountain.show(App.legId()); scrollTo(0, 0); },
-    routes() { App.rt = null; Mountain.stop(); App.mountBody(); Mountain.show(null); }, tab(b) { App.tab = +b.dataset.i; Mountain.stop(); App.mountBody(); Mountain.show(App.legId()); },
+    route(b) { App.run = null; Here.follow = false; App.rt = b.dataset.r; App.tab = 0; history.pushState({ view: 'mount', rt: App.rt, for: App.for }, ''); App.tip(null); App.mountBody(); Mountain.show(App.legId()); scrollTo(0, 0); App.here(); },
+    routes() { App.rt = null; Mountain.stop(); App.mountBody(); Mountain.show(null); App.here(); }, tab(b) { App.tab = +b.dataset.i; Mountain.stop(); App.mountBody(); Mountain.show(App.legId()); App.here(); },
     ride() { scrollTo(0, 0); Mountain.ride(App.legId()); },
     setroute(b) { const d = b.dataset.d, on = Store.one('days', d)?.r === App.rt; Store.set('days', d, { r: on ? null : App.rt }); App.day = d; App.mountBody(); toast(on ? 'ירד מהיום הזה' : `הסיבוב של יום ${DAY[parse(d).getDay()]}`); },
   },
