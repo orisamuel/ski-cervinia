@@ -1,6 +1,6 @@
 // ההר: ציור מנתוני גובה, ומעליו כל המסלולים והרכבלים לפי המיקום האמיתי שלהם.
 const Mountain = (() => {
-  let D = null, st = { x: 0, y: 0, k: 1 }, box, stage, W, H, sel = null, raf = 0, ptr = new Map(), pin = null, moved = 0, last = 0;
+  let D = null, st = { x: 0, y: 0, k: 1 }, box, stage, W, H, sel = null, raf = 0, home = null, pinEl = null, ptr = new Map(), pin = null, moved = 0, last = 0;
   const NS = 'http://www.w3.org/2000/svg', COL = ['#1767d8', '#d81f2a', '#17171f'];
   const load = async () => D || (D = await (await fetch('data/mountain.json')).json());
   const pts = p => p.map(q => q.join(',')).join(' ');
@@ -12,6 +12,10 @@ const Mountain = (() => {
     stage.style.setProperty('--ik', 1 / st.k);
     stage.classList.toggle('far', st.k < Math.max(min * 1.5, .42));
     stage.querySelectorAll('[data-at]').forEach(g => { const [x, y] = g.dataset.at.split(','); g.setAttribute('transform', `translate(${x},${y}) scale(${1 / st.k})`); });
+    if (pinEl) {   // the flat is always on the map: a marker when it is in view, an arrow on the edge when it is not
+      const x = home[0] * st.k + st.x, y = home[1] * st.k + st.y, out = x < 14 || x > W - 14 || y < 30 || y > H - 4; pinEl.hidden = !out;
+      if (out) { const px = Math.max(50, Math.min(W - 50, x)), py = Math.max(24, Math.min(H - (box.querySelector('.tip') ? 92 : 24), y)); pinEl.style.transform = `translate(${px < 110 && py > H - 170 ? 110 : px}px,${py}px) translate(-50%,-50%)`; pinEl.firstChild.style.transform = `rotate(${Math.atan2(y - py, x - px) * 180 / Math.PI + 180}deg)`; }
+    }
   }
   function zoomTo(b, pad = 40, ms = 500) {
     const k = Math.min(2, Math.max(fitK(), Math.min((W - pad * 2) / (b[2] - b[0]), (H - pad * 2) / (b[3] - b[1]))));
@@ -23,7 +27,7 @@ const Mountain = (() => {
     (function step(n) { const p = Math.min(1, (n - t0) / ms), e = 1 - (1 - p) ** 3; st = { k: f.k + (t.k - f.k) * e, x: f.x + (t.x - f.x) * e, y: f.y + (t.y - f.y) * e }; draw(); if (p < 1) raf = requestAnimationFrame(step); })(t0);
   }
   const zoomAt = (cx, cy, m, ms) => { const k = Math.min(2.4, Math.max(fitK(), st.k * m)), r = k / st.k; const t = { k, x: cx - (cx - st.x) * r, y: cy - (cy - st.y) * r }; ms ? go(t, ms) : (st = t, draw()); };
-  function mount(el, onPiste) {
+  function mount(el, onPiste, apt) {
     box = el; W = el.clientWidth; H = el.clientHeight; sel = null; ptr.clear();
     const seen = {}, discs = [];
     D.pistes.forEach(p => { if (!p.r || p.x || p.m < 240 || p.p.length < 2) return; const id = p.r + (p.s ? 's' : '') + p.n.slice(0, 6); if (seen[id] && seen[id].m >= p.m) return; seen[id] = p; });
@@ -36,12 +40,14 @@ const Mountain = (() => {
     <g stroke="transparent" style="stroke-width:calc(24px*var(--ik))" class="hit">${D.pistes.map((p, i) => `<polyline data-p="${i}" points="${pts(p.p)}"/>`).join('')}</g>
     <g class="sel"></g>
     <g class="discs" font-family="Plex,Arial" font-weight="700" font-size="11.5" text-anchor="middle" fill="#fff">${discs.map(d => `<g data-at="${d.m}" ${d.p.m < 1000 || d.near ? 'class="minor"' : ''}><circle r="10" fill="${COL[d.p.d]}" stroke="#fff" stroke-width="1.6"/><text y="4" ${d.p.r.length > 2 ? 'font-size="8.5" y="3"' : ''}>${d.p.r}</text></g>`).join('')}</g>
-    <g class="places">${D.places.map(p => `<g data-at="${p.p}"><circle r="3.5" fill="#171c48" stroke="#fff" stroke-width="1.5"/><text class="lab" text-anchor="middle" y="-9" direction="rtl">${p.n}</text></g>`).join('')}</g>
+    <g class="places">${D.places.map(p => `<g data-at="${p.p}"><circle r="3.5" fill="#171c48" stroke="#fff" stroke-width="1.5"/><text class="lab" text-anchor="middle" y="${p.n.startsWith('ברוי') ? 17 : -9}" direction="rtl">${p.n}</text></g>`).join('')}</g>
+    ${apt ? `<g data-at="${apt}" class="apt"><path d="M0 0-7-9a11 11 0 1 1 14 0z" fill="#ff7a1a" stroke="#fff" stroke-width="1.8"/><path d="M-5.500-16 0-21l5.500 5v6h-3.500v-4h-4v4h-3.500z" fill="#241000"/><text class="lab" text-anchor="start" x="-14" y="-12" direction="rtl" style="font-weight:700;font-size:13px">הדירה</text></g>` : ''}
     <g class="runner" hidden><circle r="9" fill="#ff7a1a" stroke="#fff" stroke-width="3"/></g></svg></div>
+    ${apt ? `<button class="aptpin" hidden aria-label="להראות את הדירה על המפה"><i>${icon('arrow', 18)}</i>הדירה</button>` : ''}
     <div class="ctl"><button data-z="1.6" aria-label="להתקרב">${icon('plus')}</button><button data-z="0.62" aria-label="להתרחק">${icon('minus')}</button><button data-z="0" aria-label="כל ההר">${icon('fit')}</button></div>`;
-    stage = el.querySelector('.stage');
+    stage = el.querySelector('.stage'); home = apt; pinEl = el.querySelector('.aptpin'); if (pinEl) pinEl.onclick = () => go({ k: st.k, x: W / 2 - apt[0] * st.k, y: H * .6 - apt[1] * st.k }, 500);
     st = { k: fitK(), x: 0, y: 0 }; st.x = W / 2 - 1240 * st.k; draw(); zoomTo([560, 330, 1900, 1800], 0, 0);
-    el.onpointerdown = e => { if (e.target.closest('.ctl,.tip')) return; el.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.offsetX, e.offsetY]); const r = el.getBoundingClientRect(); ptr.set(e.pointerId, [e.clientX - r.left, e.clientY - r.top]); moved = 0; pin = null; cancelAnimationFrame(raf); };
+    el.onpointerdown = e => { if (e.target.closest('.ctl,.tip,.aptpin')) return; el.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.offsetX, e.offsetY]); const r = el.getBoundingClientRect(); ptr.set(e.pointerId, [e.clientX - r.left, e.clientY - r.top]); moved = 0; pin = null; cancelAnimationFrame(raf); };
     el.onpointermove = e => {
       if (!ptr.has(e.pointerId)) return; const r = el.getBoundingClientRect(), n = [e.clientX - r.left, e.clientY - r.top], o = ptr.get(e.pointerId); ptr.set(e.pointerId, n);
       if (ptr.size === 1) { moved += Math.hypot(n[0] - o[0], n[1] - o[1]); st.x += n[0] - o[0]; st.y += n[1] - o[1]; draw(); }
@@ -63,6 +69,11 @@ const Mountain = (() => {
       : `<polyline points="${pts(l.p)}" stroke="#fff" style="stroke-width:calc(9px*var(--ik))"/><polyline points="${pts(l.p)}" stroke="${COL[l.d]}" style="stroke-width:calc(5px*var(--ik))"/>`).join('');
     const a = R.legs.flatMap(l => l.p), xs = a.map(p => p[0]), ys = a.map(p => p[1]);
     zoomTo([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], 34);
+  }
+  function mark(ids) {   // single pistes from the full list
+    const L = D.pistes.filter(p => ids.includes(p.id)); show(null); if (!L.length) return; stage.querySelector('.base').style.opacity = .28; stage.querySelector('.discs').style.display = 'none';
+    stage.querySelector('.sel').innerHTML = L.map(p => `<polyline points="${pts(p.p)}" stroke="#fff" style="stroke-width:calc(9px*var(--ik))"/>`).join('') + L.map(p => `<polyline points="${pts(p.p)}" stroke="${COL[p.d]}" style="stroke-width:calc(5px*var(--ik))"/>`).join('');
+    const a = L.flatMap(p => p.p), xs = a.map(p => p[0]), ys = a.map(p => p[1]); zoomTo([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], 70);
   }
   // profile: start on the right, lifts dotted, pistes in their colour
   function profile(id) {
@@ -89,5 +100,5 @@ const Mountain = (() => {
       pd.setAttribute('cx', 636 - dd / T * 632); pd.setAttribute('cy', 148 - (z - lo) / (hi - lo) * 130); run = requestAnimationFrame(step);
     })(t0);
   }
-  return { load, mount, show, profile, ride, stop, get data() { return D; }, get riding() { return !!run; } };
+  return { load, mount, show, mark, draw: () => stage && draw(), profile, ride, stop, get data() { return D; }, get riding() { return !!run; } };
 })();
