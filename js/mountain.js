@@ -4,7 +4,7 @@ const Mountain = (() => {
   const NS = 'http://www.w3.org/2000/svg', COL = ['#1767d8', '#d81f2a', '#17171f'];
   const MAXK = 9;
   const load = async () => {
-    if (D) return D; const j = async f => (await fetch(`data/${f}.json?v=4`)).json(); D = await j('mountain');
+    if (D) return D; const j = async f => (await fetch(`data/${f}.json?v=5`)).json(); D = await j('mountain');
     j('tiles').then(t => { TL = { s: t.s, 1: new Set(t.l1.map(String)), 2: new Set(t.l2.map(String)) }; sched(); }).catch(() => {}); j('detail').then(d => { V = d; V.build = V.build.map(b => ({ h: b[0] * .158, p: b.slice(1), x: b[1], y: b[2] })); sched(); }).catch(() => {}); return D;
   };
   // pictures: the whole mountain, then sharper tiles as they arrive. A missing tile just leaves the softer picture

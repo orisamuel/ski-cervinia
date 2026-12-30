@@ -2,7 +2,7 @@
 const Here = (() => {
   let id = null, H = null, fix = null, err = '', hist = [], follow = false, prog = null, tick = 0;
   const G = () => Mountain.data.geo;
-  async function heights() { if (!H) { const b = await (await fetch('data/heights.bin?v=4')).arrayBuffer(); H = new Uint16Array(b); } return H; }
+  async function heights() { if (!H) { const b = await (await fetch('data/heights.bin?v=5')).arrayBuffer(); H = new Uint16Array(b); } return H; }
   // same formulas as _work/geo/render_map.py
   function place(lat, lon) {
     const g = G(), n = 2 ** g.z, r = lat * Math.PI / 180, x = ((lon + 180) / 360 * n - g.x0) * 256, y = ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n - g.y0) * 256;

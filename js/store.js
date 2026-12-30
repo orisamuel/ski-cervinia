@@ -1,11 +1,14 @@
 // מצב משותף: נשמר במכשיר, נשלח לשרת ברקע, ועובד גם בלי קליטה על ההר.
 const Store = (() => {
+  // אורח: אותו אתר עם נתונים לדוגמה מ-content.js. לא פונה לשרת, ולא קורא או כותב את מה ששמור בטלפון הזה
+  const guest = location.hash === '#guest';
+  addEventListener('hashchange', () => { if (/[#&]k=/.test(location.hash) || (location.hash === '#guest') !== guest) location.reload(); });
   const get = (k, d) => { try { return JSON.parse(localStorage.getItem('ski-' + k)) ?? d; } catch { return d; } };
   const put = (k, v) => { try { localStorage.setItem('ski-' + k, JSON.stringify(v)); } catch {} };
   const m = /[#&]k=([\w-]+)/.exec(location.hash);
   if (m) { put('key', m[1]); history.replaceState(null, '', location.pathname + location.search); }
   const takeLink = t => { const x = /[#&]k=([\w-]+)/.exec(t); if (x) { put('key', x[1]); return true; } return false; };
-  let base = get('state', { rev: 0, data: {} }), queue = get('queue', []), data, busy = false, timer = 0, lastTouch = Date.now(), status = 'ok', tries = 0;
+  let base = guest ? { rev: 0, data: guestData() } : get('state', { rev: 0, data: {} }), queue = guest ? [] : get('queue', []), data, busy = false, timer = 0, lastTouch = Date.now(), status = 'ok', tries = 0;
   const subs = [];
   // same rules as the server, so the screen shows what the server will decide
   function apply(d, op) {
@@ -21,6 +24,7 @@ const Store = (() => {
   const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-5);
   const emit = () => subs.forEach(f => f());
   async function sync() {
+    if (guest) return;
     const key = get('key'); if (!key || busy) return; busy = true;
     const ops = queue.slice(0, 50);
     try {
@@ -46,14 +50,14 @@ const Store = (() => {
     const key = get('key'); if (queue.length && key && CONFIG.API) navigator.sendBeacon?.(CONFIG.API, JSON.stringify({ key, rev: -1, ops: queue.slice(0, 50) }));
   });
   return {
-    get, put, uid, sync, takeLink,
-    get data() { return data; }, get status() { return status; }, get pending() { return queue.length; }, hasKey: () => !!get('key'),
+    get, put, uid, sync, takeLink, guest,
+    get data() { return data; }, get status() { return status; }, get pending() { return queue.length; }, hasKey: () => guest || !!get('key'),
     on: f => subs.push(f),
     one: (c, i) => (data[c] || {})[i],
     list: c => Object.entries(data[c] || {}).map(([id, v]) => ({ id, ...v })),
-    set(c, i, v, opt = {}) { const op = { o: uid(), c, i, v, ...opt }; queue.push(op); put('queue', queue); apply(data, op); emit(); plan(500); return i; },
+    set(c, i, v, opt = {}) { const op = { o: uid(), c, i, v, ...opt }; if (guest) { apply(data, op); emit(); return i; } queue.push(op); put('queue', queue); apply(data, op); emit(); plan(500); return i; },
     add(c, v) { return this.set(c, uid(), { ...v, ts: Date.now() }); },
     del(c, i) { this.set(c, i, null); },
-    get me() { const id = get('me'); return id && data.people?.[id] ? id : null; }, set me(v) { put('me', v); emit(); },
+    get me() { if (guest) return 'me'; const id = get('me'); return id && data.people?.[id] ? id : null; }, set me(v) { if (!guest) put('me', v); emit(); },
   };
 })();

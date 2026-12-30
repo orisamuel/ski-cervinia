@@ -12,7 +12,7 @@ const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0
 const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const eur = n => (Math.abs(n) >= 100 ? Math.round(n) : Math.round(n * 100) / 100).toLocaleString('en-US') + ' €';
 const P = id => Store.one('people', id) || { n: '?', c: '#8a93b5' };
-const av = (id, cls = '') => `<span class="av ${cls}" style="--c:${P(id).c}" aria-hidden="true">${esc(P(id).n[0])}</span>`;
+const av = (id, cls = '') => `<span class="av ${cls}" style="--c:${P(id).c}" aria-hidden="true">${esc(P(id).i || P(id).n[0])}</span>`;
 const people = () => Store.list('people').sort((a, b) => a.s - b.s);
 const trip = () => Store.one('info', 'trip');
 const tripDays = () => { const t = trip(), o = []; if (!t) return o; for (let d = parse(t.from); d <= parse(t.to); d.setDate(d.getDate() + 1)) o.push(iso(d)); return o; };
@@ -67,14 +67,16 @@ const App = {
   view: 'home', day: null, seg: { mount: 'map', gear: 'us' }, rt: null, run: null, tab: 0, lv: null, all: 0, for: null, after: [],
   async start() {
     if (!Store.hasKey()) return this.gate();
+    if (Store.guest) ROUTES.forEach(r => Object.assign(r, GUEST_ROUTES[r.id]));
     Store.on(() => this.render());
     addEventListener('popstate', e => { const s = e.state || { view: 'home' }; this.view = s.view; this.rt = s.rt || null; this.run = s.run ?? null; this.for = s.for || null; this.tab = 0; Sheet.close(); this.render(true); });
     history.replaceState({ view: 'home' }, ''); this.render(true); Store.sync(); Wx.load(); Fx.load();
-    fetch('data/after.json?v=4').then(r => r.json()).then(j => { this.after = j.items; this.no = j.no; this.render(); }).catch(() => {});
+    fetch('data/after.json?v=5').then(r => r.json()).then(j => { this.after = Store.guest ? j.items.map(a => ({ ...a, days: null, warn: /לחמישה|בינואר/.test(a.warn) ? null : a.warn })) : j.items; this.no = Store.guest ? [] : j.no; this.render(); }).catch(() => {});
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.search === '?sw')) { const had = navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js'); navigator.serviceWorker.ready.then(r => setTimeout(() => r.active?.postMessage('tiles'), 6000)); navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !Game.on && $('#sheet').hidden) location.reload(); }); document.addEventListener('visibilitychange', () => { if (!document.hidden) { navigator.serviceWorker.getRegistration().then(r => r?.update()); Wx.load(); } }); }
   },
   gate() {
-    $('#app').innerHTML = `<div class="gate"><div><h1>צ׳רביניה</h1><p>${Store.status === 'auth' ? 'הקישור הזה כבר לא פותח את האתר. הקישור החדש נמצא בקבוצה.' : 'האתר נפתח מהקישור שנשלח בקבוצה. נכנסים ממנו פעם אחת, והטלפון זוכר.'}</p></div><form data-gate><label for="gk" style="display:block;margin-bottom:8px;font-weight:500">אפשר גם להדביק אותו כאן</label><div style="display:flex;gap:8px"><input id="gk" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn go" style="flex:none">להיכנס</button></div></form></div>`; $('#nav').hidden = true;
+    $('#app').innerHTML = `<div class="gate"><div><h1>צ׳רביניה</h1><p>${Store.status === 'auth' ? 'הקישור הזה כבר לא פותח את האתר. הקישור החדש נמצא בקבוצה.' : 'האתר נפתח מהקישור שנשלח בקבוצה. נכנסים ממנו פעם אחת, והטלפון זוכר.'}</p></div><form data-gate><label for="gk" style="display:block;margin-bottom:8px;font-weight:500">אפשר גם להדביק אותו כאן</label><div style="display:flex;gap:8px"><input id="gk" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn go" style="flex:none">להיכנס</button></div><button type="button" class="btn soft w" style="margin-top:22px" data-guest>להיכנס כאורח</button><span class="sm" style="display:block;margin-top:8px;text-align:center">רואים את כל האתר, עם נתונים לדוגמה</span></form></div>`; $('#nav').hidden = true;
+    $('[data-guest]').onclick = () => { location.hash = 'guest'; };
     $('[data-gate]').onsubmit = e => { e.preventDefault(); if (Store.takeLink($('#gk').value)) location.reload(); else toast('זה לא הקישור מהקבוצה'); };
   },
   who() {
@@ -98,7 +100,7 @@ const App = {
     const cur = this.view === 'aft' ? 'home' : this.view;
     $('#nav').innerHTML = [['home', 'בית', 'home'], ['mount', 'ההר', 'mount'], ['gear', 'רשימות', 'bag'], ['money', 'קופה', 'coin'], ['games', 'משחקים', 'game']].map(n => `<button data-act="nav" data-v="${n[0]}" ${cur === n[0] ? 'aria-current="page"' : ''}>${icon(n[2], 26)}${n[1]}</button>`).join('');
   },
-  syncText() { return Store.status === 'offline' ? (Store.pending ? `בלי קליטה, ${Store.pending} שינויים מחכים` : 'בלי קליטה') : ''; },
+  syncText() { return Store.guest ? 'נתונים לדוגמה' : Store.status === 'offline' ? (Store.pending ? `בלי קליטה, ${Store.pending} שינויים מחכים` : 'בלי קליטה') : ''; },
 
   /* ── בית ── */
   home() {
@@ -116,7 +118,7 @@ const App = {
       <section class="sec"><header><h2>מי מביא</h2><button class="link" data-act="nav" data-v="gear" data-seg="us">הכול (${gearOpen.length})</button></header>
       <div class="list">${gearOpen.slice(0, 3).map(x => this.gearRow(x)).join('') || '<div class="row">לכל דבר יש מי שמביא אותו.</div>'}</div></section></div>
       <section class="sec"><header><h2>אחרי הסקי</h2><button class="link" data-act="after">הכול (${this.after.length})</button></header><div class="scroll">${this.after.slice(0, 5).map(a => this.tile(a)).join('')}</div></section>
-      ${apt ? `<section class="sec"><header><h2>הדירה</h2></header><div class="card"><b>${esc(apt.name)}</b><p class="mute sm">${esc(apt.area)}</p><table class="p sm" style="margin:10px 0">${apt.facts.map(f => `<tr><td style="width:74px"><b>${esc(f[0])}</b></td><td>${esc(f[1])}</td></tr>`).join('')}</table><div class="chips"><a class="btn soft" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${apt.lat},${apt.lon}">ניווט</a><a class="btn soft" target="_blank" rel="noopener" href="${esc(apt.url)}">הדף באיירבנב</a></div></div></section>` : ''}
+      ${apt ? `<section class="sec"><header><h2>הדירה</h2></header><div class="card"><b>${esc(apt.name)}</b><p class="mute sm">${esc(apt.area)}</p><table class="p sm" style="margin:10px 0">${apt.facts.map(f => `<tr><td style="width:74px"><b>${esc(f[0])}</b></td><td>${esc(f[1])}</td></tr>`).join('')}</table><div class="chips"><a class="btn soft" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${apt.lat},${apt.lon}">ניווט</a><a class="btn soft" target="_blank" rel="noopener" href="${esc(apt.url)}">הדף באיירבנב</a></div></div></section>` : Store.guest ? '<section class="sec"><header><h2>הדירה</h2></header><div class="card"><p>כאן נמצאים הניווט, החניה, המפתחות ושעות השקט. רק מי שבנסיעה רואה אותם.</p></div></section>' : ''}
       <section class="sec"><header><h2>מה קורה שם עכשיו</h2></header><div class="chips">${PASS.links.map(l => `<a class="btn soft" target="_blank" rel="noopener" href="${l[1]}">${l[0]}</a>`).join('')}</div></section></div>`;
   },
   dayCard(d) {
@@ -140,7 +142,7 @@ const App = {
     return `<div class="wrap"><div class="pagehead"><button class="link" data-act="back">${icon('right', 18)} חזרה</button><h1>אחרי הסקי</h1>${d ? `<p style="margin-top:10px">בוחרים ליום ${DAY[parse(d).getDay()]}.</p>` : ''}</div>
     ${this.after.map(a => { const off = d && a.days && !a.days.includes(d); return `<article class="card" style="margin-bottom:12px"><h3>${esc(a.n)}</h3><p style="margin:8px 0">${esc(a.t)}</p><p class="sm mute">${esc(a.w)}. ${esc(a.h)}.</p><p class="sm" style="margin-top:4px"><b>${esc(a.p)}</b></p>${a.warn ? `<div class="flag"><span>${esc(a.warn)}</span></div>` : ''}${off ? '<div class="flag"><span>סגור ביום הזה.</span></div>' : ''}
       <div class="chips" style="margin-top:12px">${d ? (off ? '' : `<button class="btn go" data-act="seteve" data-id="${a.id}">לבחור</button>`) : `<button class="btn" data-act="aft1" data-id="${a.id}">להכניס ליום</button>`}${a.tel ? `<a class="btn soft" href="tel:${a.tel.replace(/ /g, '')}">${icon('phone', 18)}להתקשר</a>` : ''}<a class="btn soft" href="${a.u}" target="_blank" rel="noopener">לאתר</a></div></article>`; }).join('')}
-    <section class="sec"><header><h3>מה לא קורה בימים שלנו</h3></header><ul class="sm mute" style="margin:0;padding-inline-start:18px">${(this.no || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></section><p class="credit" style="margin-top:20px">מחירים ושעות מאתרי המפעילים, נקראו ב-28 בדצמבר. לפני שיוצאים, להתקשר.</p></div>`;
+    ${this.no?.length ? `<section class="sec"><header><h3>מה לא קורה בימים שלנו</h3></header><ul class="sm mute" style="margin:0;padding-inline-start:18px">${this.no.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}<p class="credit" style="margin-top:20px">מחירים ושעות מאתרי המפעילים, נקראו ב-28 בדצמבר. לפני שיוצאים, להתקשר.</p></div>`;
   },
 
   /* ── ההר ── */
@@ -174,7 +176,7 @@ const App = {
       <div class="big3 num"><div><b>${R.km}</b><span class="sm mute">ק״מ גלישה</span></div><div><b>${R.drop.toLocaleString()}</b><span class="sm mute">מ׳ ירידה</span></div><div><b>${R.lifts}</b><span class="sm mute">${R.lifts === 1 ? 'רכבל' : 'רכבלים'}</span></div></div>
       ${(r.warn || []).map(w => `<div class="flag"><span>${w}</span></div>`).join('')}
       <h3 style="margin:22px 0 10px">צעד אחר צעד</h3><ol class="steps">${this.legs(R).map(l => this.step(l)).join('')}</ol>
-      <h3 style="margin:20px 0 10px">לאיזה יום?</h3><div class="chips">${days.map(d => `<button class="chip" data-act="setroute" data-d="${d}" aria-pressed="${Store.one('days', d)?.r === r.id}">${DAY[parse(d).getDay()]}, ${+d.slice(8)}.1</button>`).join('')}</div>`;
+      <h3 style="margin:20px 0 10px">לאיזה יום?</h3><div class="chips">${days.map(d => `<button class="chip" data-act="setroute" data-d="${d}" aria-pressed="${Store.one('days', d)?.r === r.id}">${DAY[parse(d).getDay()]}, ${+d.slice(8)}.${+d.slice(5, 7)}</button>`).join('')}</div>`;
   },
   runList() {
     const L = Mountain.data.runs.map((q, i) => ({ ...q, k: i })).filter(q => this.lv == null || q.d === this.lv);
@@ -210,7 +212,7 @@ const App = {
   },
   // my place: the map, the card on it, the profile and the current step. Only these change, not the whole screen
   here() {
-    if (this.view !== 'mount' || !$('.map')) return; const f = Here.fix, me = P(Store.me), n = me.n[0]; const b = $('[data-here]'); if (b) { b.setAttribute('aria-pressed', Here.live); b.classList.toggle('fol', Here.follow); }
+    if (this.view !== 'mount' || !$('.map')) return; const f = Here.fix, me = P(Store.me), n = me.i || me.n[0]; const b = $('[data-here]'); if (b) { b.setAttribute('aria-pressed', Here.live); b.classList.toggle('fol', Here.follow); }
     Mountain.me(Here.live ? f : null, n, me.c); $('#hb').innerHTML = ''; document.querySelectorAll('.step.now').forEach(e => e.classList.remove('now')); 
     const card = (t, d, act) => { const e = document.createElement(act ? 'button' : 'div'); e.className = 'hc'; e.innerHTML = (d || '') + `<span>${t}</span>`; if (act) { e.dataset.act = 'run'; e.dataset.k = act - 1; } $('#hb').append(e); };
     if (!Here.live) { Mountain.meOn(null); if (Here.err) card(Here.err); return; }
@@ -294,7 +296,9 @@ const App = {
   act: {
     nav(b) { const v = b.dataset.v; if (b.dataset.seg) App.seg[v] = b.dataset.seg; if (App.view === v && v === 'mount' && App.run != null) return App.act.runs(); if (App.view === v && v === 'mount' && App.rt) return App.act.routes(); App.go(v); },
     back() { history.back(); }, iam(b) { Store.me = b.dataset.id; App.render(true); },
-    whoami() { Sheet.open('של מי הטלפון?', `<div class="chips">${people().map(p => `<button class="chip" data-id="${p.id}" aria-pressed="${p.id === Store.me}">${av(p.id, 'sm')}${esc(p.n)}</button>`).join('')}</div>`, e => { const b = e.target.closest('[data-id]'); if (b) { Store.me = b.dataset.id; Sheet.close(); } }); },
+    whoami() {
+      if (Store.guest) return Sheet.open('אתם כאן כאורחים', '<p>אפשר ללחוץ על הכול. השמות, התאריכים והסכומים הם לדוגמה, ומה שמשנים נמחק כשסוגרים.</p><button class="btn w" style="margin-top:16px" data-exit>לצאת ממצב אורח</button>', e => { if (e.target.closest('[data-exit]')) { history.replaceState(null, '', location.pathname + location.search); location.reload(); } });
+      Sheet.open('של מי הטלפון?', `<div class="chips">${people().map(p => `<button class="chip" data-id="${p.id}" aria-pressed="${p.id === Store.me}">${av(p.id, 'sm')}${esc(p.n)}</button>`).join('')}</div><button class="btn soft w" style="margin-top:20px" data-asguest>לראות את האתר כאורח</button>`, e => { if (e.target.closest('[data-asguest]')) { location.hash = 'guest'; return; } const b = e.target.closest('[data-id]'); if (b) { Store.me = b.dataset.id; Sheet.close(); } }); },
     day(b) { App.day = b.dataset.d; App.render(); }, seg(b) { App.seg[b.dataset.k] = b.dataset.s; Mountain.stop(); App.render(true); },
     take(b) { const id = b.dataset.id; Store.set('gear', id, { by: Store.me }, { free: 1 }); toast('עליך', () => Store.set('gear', id, { by: null })); },
     drop(b) { const g = Store.one('gear', b.dataset.id), id = b.dataset.id; Sheet.open(g.t, `<p>${g.by ? 'אצל ' + esc(P(g.by).n) + '.' : 'עוד אין מי שמביא.'}</p>${g.by ? '<button class="btn w" style="margin-top:16px" data-k="free">לשחרר, שמישהו אחר יביא</button>' : ''}<button class="btn bad w" style="margin-top:8px" data-k="del">להוריד מהרשימה</button>`, e => { const k = e.target.closest('[data-k]')?.dataset.k; if (!k) return; const old = { ...g }; k === 'free' ? Store.set('gear', id, { by: null }) : Store.del('gear', id); Sheet.close(); toast(k === 'free' ? 'חזר לרשימה' : 'ירד מהרשימה', () => Store.set('gear', id, old)); }); },
